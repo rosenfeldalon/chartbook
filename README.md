@@ -13,7 +13,11 @@ A native Mac editor for printable chord charts. Enter four bars per line, add se
 
 </details>
 
+[See what changed](CHANGELOG.md)
+
 ## Build and install
+
+The editor uses SwiftUI’s `onKeyPress` for bar navigation, which requires macOS 14 or later at the source level. Testing covered macOS 27.0.1 on Apple silicon. Validation on macOS 14 and identification of the oldest working configuration remain open. Physical printing has not been verified.
 
 Use a Mac with a recent Swift compiler and macOS SDK. To install Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installer. Skip this step if you already have the tools.
 
@@ -29,14 +33,57 @@ The script builds the icon and app from Swift source, signs the app locally and 
 
 To keep the app in Applications, quit Chartbook, run `open outputs` and drag Chartbook.app into Applications. You can also run it directly from the outputs folder. After pulling updates, quit the app and rerun the build script. If you installed a copy in Applications, replace that copy with the new build.
 
+## Try the editable study
+
+After the clone and build steps above, run these commands from the repository root in one Terminal session. Each run creates a fresh directory in your home folder for a working copy of [Chartbook Study No. 1](examples/study-1.json).
+
+```sh
+study=$(mktemp -d "$HOME/Chartbook-study.XXXXXX") &&
+  cp examples/study-1.json "$study/Study.json" &&
+  open -a "$PWD/outputs/Chartbook.app" "$study/Study.json"
+```
+
+Change the first chord or the “Drums in” cue at bar 9. Check the live preview and press **⌘ S**. In the same Terminal session, render the saved copy and open the PDF.
+
+```sh
+./outputs/chartbook pdf "$study/Study.json" "$study/Study.pdf" &&
+  open "$study/Study.pdf"
+```
+
+Choose another PDF filename for each revision. To render the untouched original, use `examples/study-1.json` as input. The CLI refuses to overwrite an existing output.
+
 ## Write a chart
 
 1. Enter the title, artist and time signature.
-2. Type one bar per box. For two evenly spaced chords in one bar, enter `Bb F/A`.
+2. Type one bar per box. Use Tab and Shift-Tab to move between bars across rows. Arrow keys still move within the text. For two evenly spaced chords in one bar, enter `Bb F/A`.
 3. Add a section name or cue above the line. Use **⌘ Return** for four more bars. The line menu lets you duplicate or reorder lines.
 4. Use **⌘ S** to save editable JSON outside the build folders. Reopen it with **⌘ O**. Use **⇧ ⌘ E** for PDF or **⌘ P** to print.
 
 The layout fits nine lines per A4 page. Staff rests are placeholders for chord changes. Individual melody notes and precise rhythmic placement are outside the editor's scope.
+
+## Transpose a copy
+
+Choose **Transpose** in the toolbar, select a shift from −11 to +11 semitones and choose flats or sharps. **Create Copy** opens a new untitled chart. Save it under a new name. A shift of zero respells notes. Review any flagged symbols before playing.
+
+From Terminal, with a saved chart and an unused output filename, run
+
+```sh
+./outputs/chartbook transpose song.json higher.json 2 flats
+```
+
+The app and CLI shift uppercase A–G roots and slash bass notes together. For example, moving `Bbmaj7/D Eb F/A` up two semitones gives `Cmaj7/E F G/B`. Common suffixes, cues, whitespace and repeat marks are preserved. Unrecognized tokens stay unchanged. The CLI reports them on standard error.
+
+## Repeat bars
+
+Type a repeat token by itself in a bar. The live score and PDF draw a musical repeat sign in place of the rest. The editable JSON keeps your exact text. Transposition preserves repeat signs and shifts the chords they refer to.
+
+| Entry | Result |
+| --- | --- |
+| `%` | Repeat the previous bar, including all its chords. |
+| `%2` | Repeat the previous two bars. Leave the next box empty. |
+| `%4` | Repeat the preceding four bars. Enter it in the first box and leave the other three empty. |
+
+For example, `C G|Am|%2|` plays the first two bars twice. A group must fit on one row and have enough preceding bars. Invalid entries display as literal text so existing chords stay visible. Use the repeat checkboxes for section boundaries.
 
 ## Test the build
 
@@ -56,15 +103,33 @@ Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. 
 ./outputs/chartbook pdf song.json song.pdf
 ```
 
-Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. Both commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
+Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. All commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
 
-Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger three errors before printing a success message.
+Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger four errors before printing a success message.
+
+## JSON format for exporters
+
+Use a UTF-8 JSON object. All fields below are required, including empty strings and false flags. See the [complete example](examples/study-1.json).
+
+| Object | Keys | Type and meaning |
+| --- | --- | --- |
+| Chart | `title`, `artist`, `meter` | Strings. Use a meter such as `"4/4"`. It labels the first staff on every page. |
+| Chart | `lines` | Nonempty array of row objects in playing order. |
+| Row | `id` | UUID string unique within this chart. Preserve it when editing the row. |
+| Row | `bars` | Array of exactly four strings. Use `""` for a rest. |
+| Row | `section`, `cue` | Strings for the boxed label and rehearsal text above this row. |
+| Row | `start`, `end` | JSON booleans for repeat marks at the start and end of this row. |
+
+Reserve the whole-bar strings `"%"`, `"%2"` and `"%4"` for [repeat notation](#repeat-bars). They refer to the preceding one, two or four bars. Include the remaining empty strings in a group, keep the group on one row and retain four entries per row. Older renderers such as v0.1.0 show these tokens as literal chord text and the empty slots as rests. For those readers, expand repeats into the actual chord strings before export.
+
+Whitespace separates chord symbols within a bar. The renderer gives each symbol an equal share of the width. For example, `"Eb F"` places the changes at the start and midpoint. There are no beat offsets or durations. Keep precise timing in the source system and flag any approximation. A final partial row needs explicit rest padding, which adds printed bars.
+
+The current format is unversioned. Defer a version field until a schema change needs it, with a migration plan for existing unversioned files. Do not rely on extra keys surviving an app save.
 
 ## Feature wishlist
 
 These ideas are open for discussion. [Request a feature](https://github.com/rosenfeldalon/chartbook/issues/new) or share a rehearsal problem you’d like Chartbook to solve.
 
-- **Transpose a chart** by key or semitone, including slash bass notes and a choice of sharps or flats.
 - **Plan page turns** by keeping sections together or starting a new page at a rehearsal mark.
 - **Place chords on specific beats** so a change on beat four lands where players expect it.
 - **Add first and second endings** for repeated sections that resolve differently.
