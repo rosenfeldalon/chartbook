@@ -59,6 +59,18 @@ Choose another PDF filename for each revision. To render the untouched original,
 
 The layout fits nine lines per A4 page. Staff rests are placeholders for chord changes. Individual melody notes and precise rhythmic placement are outside the editor's scope.
 
+## Transpose a copy
+
+Choose **Transpose** in the toolbar, select a shift from −11 to +11 semitones and choose flats or sharps. **Create Copy** opens a new untitled chart. Save it under a new name. A shift of zero respells notes. Review any flagged symbols before playing.
+
+From Terminal, with a saved chart and an unused output filename, run
+
+```sh
+./outputs/chartbook transpose song.json higher.json 2 flats
+```
+
+The app and CLI shift uppercase A–G roots and slash bass notes together. For example, moving `Bbmaj7/D Eb F/A` up two semitones gives `Cmaj7/E F G/B`. Common suffixes, cues, whitespace and repeat marks are preserved. Unrecognized tokens stay unchanged. The CLI reports them on standard error.
+
 ## Test the build
 
 ```sh
@@ -77,9 +89,9 @@ Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. 
 ./outputs/chartbook pdf song.json song.pdf
 ```
 
-Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. Both commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
+Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. All commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
 
-Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger three errors before printing a success message.
+Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger four errors before printing a success message.
 
 ## JSON format for exporters
 
@@ -102,7 +114,6 @@ The current format is unversioned. Defer a version field until a schema change n
 
 These ideas are open for discussion. [Request a feature](https://github.com/rosenfeldalon/chartbook/issues/new) or share a rehearsal problem you’d like Chartbook to solve.
 
-- **Transpose a chart** by key or semitone, including slash bass notes and a choice of sharps or flats.
 - **Plan page turns** by keeping sections together or starting a new page at a rehearsal mark.
 - **Place chords on specific beats** so a change on beat four lands where players expect it.
 - **Add first and second endings** for repeated sections that resolve differently.

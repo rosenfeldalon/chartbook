@@ -13,3 +13,11 @@ echo '{"title":"","artist":"","meter":"4/4","lines":[]}' > invalid.json
 if "$cli" pdf invalid.json bad.pdf; then exit 1; fi
 test ! -e bad.pdf
 echo "CLI checks passed"
+cp song.json original.json
+"$cli" transpose song.json higher.json 2 flats
+cmp original.json song.json
+test "$(plutil -extract lines.0.bars.0 raw higher.json)" = 'C G/B'
+"$cli" pdf higher.json higher.pdf
+if "$cli" transpose song.json song.json 2 flats; then exit 1; fi
+cmp original.json song.json
+echo "Transposition checks passed"

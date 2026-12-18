@@ -157,6 +157,44 @@ struct Editor: View {
         return .handled
     }
 
+    @Environment(\.newDocument) private var newDocument
+    @State private var showingTranspose = false
+    @State private var shift = 2
+    @State private var spelling = Spelling.flats
+
+    private var transposePanel: some View {
+        let result = chart.transposed(by: shift, spelling: spelling)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Transpose a copy").font(.title2.bold())
+            Picker("Semitones", selection: $shift) {
+                ForEach(-11...11, id: \.self) { n in
+                    Text(n > 0 ? "+\(n)" : "\(n)").tag(n)
+                }
+            }
+            Picker("Prefer", selection: $spelling) {
+                Text("Flats ♭").tag(Spelling.flats)
+                Text("Sharps ♯").tag(Spelling.sharps)
+            }.pickerStyle(.segmented)
+            if let first = chart.lines.flatMap(\.bars).first(where: { !$0.isEmpty }),
+               let after = result.chart.lines.flatMap(\.bars).first(where: { !$0.isEmpty }) {
+                Text("\(first)  →  \(after)").font(.headline).lineLimit(2)
+            }
+            if !result.skipped.isEmpty {
+                Text("Check unchanged symbols: \(result.skipped.joined(separator: ", "))")
+                    .foregroundStyle(.orange).lineLimit(4)
+            }
+            Text("Opens an untitled chart. The original stays unchanged.")
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel") { showingTranspose = false }.keyboardShortcut(.cancelAction)
+                Button("Create Copy") {
+                    showingTranspose = false
+                    newDocument(result.chart)
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 390)
+    }
     func export() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
@@ -226,7 +264,10 @@ struct Editor: View {
             }.textFieldStyle(.roundedBorder).padding().frame(width:420)
             Divider()
             Preview(data:chart.pdf()).frame(minWidth:470,minHeight:610)
-        }.toolbar {
+        }.sheet(isPresented: $showingTranspose) { transposePanel }
+        .toolbar {
+            Button("Transpose", systemImage: "music.note.list") { showingTranspose = true }
+                .help("Transpose a copy")
             Button("Export PDF",systemImage:"arrow.down.doc",action:export).keyboardShortcut("e",modifiers:[.command,.shift])
             Button("Print",systemImage:"printer",action:printChart).keyboardShortcut("p")
         }
@@ -239,6 +280,17 @@ struct Editor: View {
             var c = try! Chart(data: Data(contentsOf: sample))
             precondition(c.lines.count == 9 && c.lines[2].section == "A" && c.lines[6].section == "Chorus")
             try! c.pdf().write(to:URL(fileURLWithPath:"outputs/Sample.pdf"))
+            let original = c.lines[0].bars
+            let shifted = c.transposed(by: 2, spelling: .flats)
+            precondition(c.lines[0].bars == original && shifted.skipped.isEmpty)
+            precondition(shifted.chart.lines[0].bars == ["Cmaj7", "Am7", "F G", "C/E"])
+            var probe = c
+            probe.lines[2].bars = ["Bbmaj7/D  Eb F/A", "C♯m7/G♯", "Break N.C.", "Db6/9"]
+            let check = probe.transposed(by: 2, spelling: .sharps)
+            precondition(check.chart.lines[2].bars == ["Cmaj7/E  F G/B", "D#m7/A#", "Break N.C.", "D#6/9"])
+            precondition(check.skipped == ["Break"])
+            precondition(check.chart.lines[2].start && check.chart.lines[2].cue == "Drums in")
+            precondition(Spelling.flats.transpose("C7(b9)/E", by: -2) == "Bb7(b9)/D")
             c.lines.append(Line(section:"Bridge", cue:"Drums in"))
             c.meter = "6/8"
             c.title = String(repeating: "Long title ", count: 7) + "Finale"
