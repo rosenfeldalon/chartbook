@@ -4,12 +4,12 @@
 
 A native Mac editor for printable chord charts. Enter four bars per line, add section labels, repeats and rehearsal cues, then preview the score as you type.
 
-![Chartbook editing Chartbook Study No. 1 with a live score preview](docs/images/editor.png)
+![Chartbook editing Chartbook Study No. 1 with a live score preview](docs/images/study-1-editor.png)
 
 <details>
 <summary>See the full A4 PDF export of Chartbook Study No. 1</summary>
 
-<img src="docs/images/sample.png" width="595" alt="A full page of 36 bars with boxed sections, repeat marks and rehearsal cues">
+<img src="docs/images/study-1-sample.png" width="595" alt="A full page of 36 bars with boxed sections, repeat marks and rehearsal cues">
 
 </details>
 
