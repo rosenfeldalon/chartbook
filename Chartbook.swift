@@ -25,11 +25,11 @@ struct Chart: FileDocument, Codable {
     }
     static var demo: Self {
         var c = Chart()
-        c.title = "After the Rain"
-        c.artist = "The Night Train"
+        c.title = "Chartbook Study No. 1"
+        c.artist = "Original demo exercise"
         c.lines = (0..<9).map { i in
             Line(section: [0:"Intro",2:"A",6:"Chorus"][i] ?? "",
-                 cue: [0:"Piano only",2:"כניסת תופים",6:"Full band"][i] ?? "",
+                 cue: [0:"Piano only",2:"Drums in",6:"Full band"][i] ?? "",
                  bars: i%2 == 0 ? ["Bbmaj7","Gm7","Eb F","Bb/D"] : ["Cm7","F7","Bb","F/A"],
                  start:i == 2,end:i == 5)
         }
@@ -225,7 +225,7 @@ struct Editor: View {
             c.lines.append(Line())
             let copy = try! JSONDecoder().decode(Chart.self,from:JSONEncoder().encode(c))
             let doc = PDFDocument(data:copy.pdf())!
-            precondition(doc.pageCount==2 && doc.string!.contains("After the Rain"))
+            precondition(doc.pageCount==2 && doc.string!.contains(c.title))
             exit(0)
         }
     }

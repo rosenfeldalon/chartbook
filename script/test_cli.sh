@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 dir=$(mktemp -d "$PWD/work/cli.XXXXXX")
 cli="$PWD/outputs/chartbook"
 cd "$dir"
-"$cli" new song.json "שיר" "Band" 'Bb F/A|Gm||F' 'C|G|Am|F'
+"$cli" new song.json "Study" "Band" 'Bb F/A|Gm||F' 'C|G|Am|F'
 "$cli" pdf song.json song.pdf
 test "$(head -c 5 song.pdf)" = '%PDF-'
 if "$cli" new bad.json Song Band 'C|F'; then exit 1; fi

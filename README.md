@@ -2,14 +2,14 @@
 
 # Chartbook
 
-A native Mac editor for printable chord charts. Enter four bars per line, add section labels, repeats and rehearsal cues, then preview the score as you type. Cues can include English and Hebrew.
+A native Mac editor for printable chord charts. Enter four bars per line, add section labels, repeats and rehearsal cues, then preview the score as you type.
 
-![Chartbook editing After the Rain with a live score preview](docs/images/editor.png)
+![Chartbook editing Chartbook Study No. 1 with a live score preview](docs/images/editor.png)
 
 <details>
-<summary>See the full A4 PDF export of After the Rain</summary>
+<summary>See the full A4 PDF export of Chartbook Study No. 1</summary>
 
-<img src="docs/images/sample.png" width="595" alt="A full page of 36 bars with boxed sections, repeat marks and bilingual rehearsal cues">
+<img src="docs/images/sample.png" width="595" alt="A full page of 36 bars with boxed sections, repeat marks and rehearsal cues">
 
 </details>
 
@@ -51,7 +51,7 @@ This builds the app, writes an original example to `outputs/Sample.pdf` and chec
 Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. The normal app build also includes the tool. Run these commands from the repository root.
 
 ```sh
-./outputs/chartbook new song.json "Night Shift" "House Band" \
+./outputs/chartbook new song.json "Practice Loop" "Chartbook Demo" \
   'Bb F/A|Gm|Eb|F' 'Cm7|F7|Bb|Bb'
 ./outputs/chartbook pdf song.json song.pdf
 ```
