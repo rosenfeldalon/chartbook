@@ -13,6 +13,8 @@ A native Mac editor for printable chord charts. Enter four bars per line, add se
 
 </details>
 
+[See what changed](CHANGELOG.md)
+
 ## Build and install
 
 Tested on macOS 27.0.1 (Apple silicon). The minimum supported version and physical printing have not been verified.
@@ -70,6 +72,18 @@ From Terminal, with a saved chart and an unused output filename, run
 ```
 
 The app and CLI shift uppercase A–G roots and slash bass notes together. For example, moving `Bbmaj7/D Eb F/A` up two semitones gives `Cmaj7/E F G/B`. Common suffixes, cues, whitespace and repeat marks are preserved. Unrecognized tokens stay unchanged. The CLI reports them on standard error.
+
+## Repeat bars
+
+Type a repeat token by itself in a bar. The live score and PDF draw a musical repeat sign in place of the rest. The editable JSON keeps your exact text. Transposition preserves repeat signs and shifts the chords they refer to.
+
+| Entry | Result |
+| --- | --- |
+| `%` | Repeat the previous bar, including all its chords. |
+| `%2` | Repeat the previous two bars. Leave the next box empty. |
+| `%4` | Repeat the preceding four bars. Enter it in the first box and leave the other three empty. |
+
+For example, `C G|Am|%2|` plays the first two bars twice. A group must fit on one row and have enough preceding bars. Invalid entries display as literal text so existing chords stay visible. Use the repeat checkboxes for section boundaries.
 
 ## Test the build
 

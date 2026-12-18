@@ -34,7 +34,7 @@ extension Chart {
                 bar.replacing(#/\S+/#) { match in
                     let token = match.output
                     if let chord = spelling.transpose(token, by: shift) { return chord }
-                    if !["N.C.", "NC", "%", "-", "—"].contains(token) {
+                    if Self.repeatTokens[String(token)] == nil && !["N.C.", "NC", "-", "—"].contains(token) {
                         skipped.insert(String(token))
                     }
                     return String(token)

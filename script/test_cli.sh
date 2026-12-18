@@ -21,3 +21,14 @@ test "$(plutil -extract lines.0.bars.0 raw higher.json)" = 'C G/B'
 if "$cli" transpose song.json song.json 2 flats; then exit 1; fi
 cmp original.json song.json
 echo "Transposition checks passed"
+
+"$cli" new repeats.json Study Band 'Bbmaj7/D|%|%2|' '%4|||'
+"$cli" transpose repeats.json raised.json 2 sharps 2>warnings.txt
+test ! -s warnings.txt
+test "$(plutil -extract lines.0.bars.0 raw raised.json)" = 'Cmaj7/E'
+test "$(plutil -extract lines.0.bars.1 raw raised.json)" = '%'
+test "$(plutil -extract lines.0.bars.2 raw raised.json)" = '%2'
+test "$(plutil -extract lines.1.bars.0 raw raised.json)" = '%4'
+"$cli" pdf raised.json raised.pdf
+test "$(head -c 5 raised.pdf)" = '%PDF-'
+echo "Repeat and transpose checks passed"

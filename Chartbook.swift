@@ -23,12 +23,35 @@ struct Chart: FileDocument, Codable {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: try JSONEncoder().encode(self))
     }
+    static let repeatTokens = ["%": 1, "%2": 2, "%4": 4]
+
+    // A repeat occupies one uninterrupted group on the same staff.
+    func repeatLength(row: Int, column: Int) -> Int? {
+        let bars = lines[row].bars
+        let token = bars[column].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let count = Self.repeatTokens[token],
+              row * 4 + column >= count, column + count <= bars.count,
+              bars[(column+1)..<(column+count)].allSatisfy({ $0.allSatisfy(\.isWhitespace) })
+        else { return nil }
+        return count
+    }
+
     func pdf() -> Data {
         let data = NSMutableData()
         var box = CGRect(x:0,y:0,width:595,height:842)
         let g = CGContext(consumer: CGDataConsumer(data:data)!, mediaBox:&box,nil)!
-        func label(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ width:CGFloat,_ bold:Bool = false,_ align:CGFloat = 0) -> CGFloat {
-            let a = NSAttributedString(string:s,attributes:[.font:NSFont(name:bold ? "TimesNewRomanPS-BoldMT":"TimesNewRomanPSMT",size:size)!, .foregroundColor:NSColor.black])
+        let accidentalFont = NSFont(name: "AppleSymbols", size: 11) ?? .systemFont(ofSize: 11)
+        func label(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ width:CGFloat,_ bold:Bool = false,_ align:CGFloat = 0, chord: Bool = false) -> CGFloat {
+            let a = NSMutableAttributedString(string:s,attributes:[.font:NSFont(name:bold ? "TimesNewRomanPS-BoldMT":"TimesNewRomanPSMT",size:size)!, .foregroundColor:NSColor.black])
+            if chord {
+                // Style only note accidentals. Keep suffixes, cue text and stored values intact.
+                for match in s.matches(of: #/(?:^|\/)[A-G]([b#♭♯])/#) {
+                    let range = NSRange(match.1.startIndex..<match.1.endIndex, in: s)
+                    let flat = match.1 == "b" || match.1 == "♭"
+                    a.replaceCharacters(in: range, with: flat ? "♭" : "♯")
+                    a.addAttributes([.font: accidentalFont, .baselineOffset: 3.1], range: range)
+                }
+            }
             let w = max(1,a.size().width)
             let scale = min(1,max(1,width)/w)
             g.saveGState()
@@ -40,6 +63,24 @@ struct Chart: FileDocument, Codable {
         }
         func rect(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat) {
             g.fill(CGRect(x:x,y:y,width:w,height:h))
+        }
+        func measureRepeat(_ count: Int, center: CGFloat, y: CGFloat) {
+            let strokes = count
+            for index in 0..<strokes {
+                let x = center + CGFloat(index)*5 - CGFloat(strokes-1)*2.5
+                g.beginPath()
+                g.move(to: CGPoint(x:x-7,y:y+17.5))
+                g.addLine(to: CGPoint(x:x-3.5,y:y+17.5))
+                g.addLine(to: CGPoint(x:x+7,y:y+2.5))
+                g.addLine(to: CGPoint(x:x+3.5,y:y+2.5))
+                g.closePath()
+                g.fillPath()
+            }
+            let spread = 6 + CGFloat(strokes-1)*2.5
+            for sign: CGFloat in [-1,1] {
+                g.fillEllipse(in: CGRect(x:center+sign*spread-1.65,y:y+10+sign*3-1.65,width:3.3,height:3.3))
+            }
+            if count > 1 { _ = label(String(count),center-10,y-17,12,20,true,0.5) }
         }
         func clef(_ y:CGFloat) {
             g.saveGState()
@@ -95,21 +136,29 @@ struct Chart: FileDocument, Codable {
                 _ = label(l.cue,cueX,y-38,10,567-cueX)
                 let step = (567-left)/4
                 func repeatSign(_ x:CGFloat,_ dir:CGFloat) {
-                    rect(x,y,2,20)
-                    rect(x+4*dir,y,0.8,20)
-                    for dy in [6.5,11.5] { g.fillEllipse(in:CGRect(x:x+8*dir,y:y+dy,width:2,height:2)) }
+                    // Measure inward from the edge. Dot centers lie halfway between staff lines.
+                    rect(x+dir*1.2-1.2,y,2.4,20.4)
+                    rect(x+dir*5.1-0.45,y,0.9,20.4)
+                    for dy in [7.5,12.5] {
+                        g.fillEllipse(in:CGRect(x:x+dir*9-1.35,y:y+dy-1.35,width:2.7,height:2.7))
+                    }
                 }
-                if l.start { repeatSign(left-3,1) }
-                if l.end { repeatSign(565,-1) }
+                if l.start { repeatSign(left,1) }
+                if l.end { repeatSign(567,-1) }
+                var repeatEnd = 0
                 for j in 0..<4 {
                     let x = left+CGFloat(j)*step
-                    rect(x+step-0.6,y,0.7,20.4)
+                    if let count = repeatLength(row:i, column:j) {
+                        repeatEnd = j + count
+                        measureRepeat(count, center:x+CGFloat(count)*step/2, y:y)
+                    }
+                    if j+1 >= repeatEnd && (j < 3 || !l.end) { rect(x+step-0.6,y,0.7,20.4) }
+                    if j < repeatEnd { continue }
                     rect(x+step/2-4,y+5,8,3)
                     let parts = l.bars[j].split(whereSeparator:{$0.isWhitespace})
                     for (k,chord) in parts.enumerated() {
                         let space = step/CGFloat(parts.count)
-                        let s = String(chord).replacingOccurrences(of:"#",with:"♯").replacingOccurrences(of:"b",with:"♭")
-                        _ = label(s,x+3+CGFloat(k)*space,y-22,13,space-5)
+                        _ = label(String(chord),x+3+CGFloat(k)*space,y-22,13,space-5,chord:true)
                     }
                 }
             }
@@ -218,7 +267,7 @@ struct Editor: View {
                         ForEach(["4/4","3/4","6/8","2/4","5/4","7/8","12/8"],id:\.self) { Text($0) }
                     }.fixedSize()
                 }
-                Text("One box per bar. Separate chords with spaces, e.g. Bb F/A.").font(.callout).foregroundStyle(.secondary)
+                Text("One box per bar. Space separates chords. Use % to repeat a bar.").font(.callout).foregroundStyle(.secondary)
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -249,6 +298,7 @@ struct Editor: View {
                                             TextField("—",text:$line.bars[j]).font(.body.bold())
                                                 .focused($focusedBar, equals: BarFocus(row: line.id, column: j))
                                                 .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { crossRow($0, proxy: proxy) }
+                                                .help("% repeats the previous bar. For %2 or %4, leave the remaining boxes in the group empty.")
                                         }
                                     }
                                 }.padding(12).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12)).id(line.id)
@@ -291,6 +341,23 @@ struct Editor: View {
             precondition(check.skipped == ["Break"])
             precondition(check.chart.lines[2].start && check.chart.lines[2].cue == "Drums in")
             precondition(Spelling.flats.transpose("C7(b9)/E", by: -2) == "Bb7(b9)/D")
+            var repeats = c
+            repeats.lines[0].bars[0] = "%"
+            precondition(repeats.repeatLength(row:0, column:0) == nil)
+            repeats.lines[1].bars = ["%", "F", "%2", ""]
+            precondition(repeats.repeatLength(row:1, column:0) == 1)
+            precondition(repeats.repeatLength(row:1, column:2) == 2)
+            repeats.lines[1].bars[3] = "G"
+            precondition(repeats.repeatLength(row:1, column:2) == nil)
+            repeats.lines[1].bars = ["%4", "", "", ""]
+            precondition(repeats.repeatLength(row:1, column:0) == 4)
+            precondition(PDFDocument(data: repeats.pdf())?.string?.contains("%4") == false)
+            repeats.lines[2].bars = ["Bbmaj7/D", "%", "%2", ""]
+            let moved = repeats.transposed(by: 2, spelling: .sharps)
+            precondition(moved.skipped.isEmpty)
+            precondition(moved.chart.lines[1].bars == ["%4", "", "", ""])
+            precondition(moved.chart.lines[2].bars == ["Cmaj7/E", "%", "%2", ""])
+            precondition(moved.chart.repeatLength(row:2, column:2) == 2)
             c.lines.append(Line(section:"Bridge", cue:"Drums in"))
             c.meter = "6/8"
             c.title = String(repeating: "Long title ", count: 7) + "Finale"
