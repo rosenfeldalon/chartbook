@@ -75,3 +75,7 @@ These ideas are open for discussion. [Request a feature](https://github.com/rose
 Pull requests are welcome. Fork the repository, create a branch from `main` and keep each change focused. For a larger feature, open an issue first so we can discuss the workflow.
 
 Run `./script/build_and_run.sh test` followed by `./script/test_cli.sh`. In your pull request, describe what changed and what you tested. For editor or print layout changes, include a screenshot or sample export using original demo material. Keep personal charts and build products out of the commit.
+
+## License
+
+Chartbook is available under the [MIT License](LICENSE).
