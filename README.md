@@ -32,7 +32,7 @@ To keep the app in Applications, quit Chartbook, run `open outputs` and drag Cha
 ## Write a chart
 
 1. Enter the title, artist and time signature.
-2. Type one bar per box. For two evenly spaced chords in one bar, enter `Bb F/A`.
+2. Type one bar per box. Use Tab and Shift-Tab to move between bars across rows. Arrow keys still move within the text. For two evenly spaced chords in one bar, enter `Bb F/A`.
 3. Add a section name or cue above the line. Use **⌘ Return** for four more bars. The line menu lets you duplicate or reorder lines.
 4. Use **⌘ S** to save editable JSON outside the build folders. Reopen it with **⌘ O**. Use **⇧ ⌘ E** for PDF or **⌘ P** to print.
 

@@ -144,6 +144,25 @@ struct Preview: NSViewRepresentable {
 }
 struct Editor: View {
     @Binding var chart:Chart
+    private struct BarFocus: Hashable {
+        let row: UUID
+        let column: Int
+    }
+    @FocusState private var focusedBar: BarFocus?
+
+    private func crossRow(_ key: KeyPress, proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard key.modifiers == [] || key.modifiers == .shift,
+              let bar = focusedBar,
+              let row = chart.lines.firstIndex(where: { $0.id == bar.row }) else { return .ignored }
+        let backward = key.modifiers == .shift || key.key == KeyEquivalent("\u{19}")
+        let next = row + (backward ? -1 : 1)
+        guard bar.column == (backward ? 0 : 3), chart.lines.indices.contains(next) else { return .ignored }
+        let id = chart.lines[next].id
+        proxy.scrollTo(id)
+        focusedBar = BarFocus(row: id, column: backward ? 3 : 0)
+        return .handled
+    }
+
     func export() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
@@ -196,6 +215,8 @@ struct Editor: View {
                                     HStack {
                                         ForEach(0..<4,id:\.self) { j in
                                             TextField("—",text:$line.bars[j]).font(.body.bold())
+                                                .focused($focusedBar, equals: BarFocus(row: line.id, column: j))
+                                                .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { crossRow($0, proxy: proxy) }
                                         }
                                     }
                                 }.padding(12).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12)).id(line.id)
