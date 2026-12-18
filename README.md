@@ -1,0 +1,36 @@
+# Chartbook
+
+A native Mac editor for printable chord charts. Enter four bars per line, add section labels, repeats and rehearsal cues, then preview the score as you type. Cues can include English and Hebrew.
+
+## Build and install
+
+Use a Mac with a recent Swift compiler and macOS SDK. To install Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installer. Skip this step if you already have the tools.
+
+From a directory where you keep projects, run the following commands.
+
+```sh
+git clone https://github.com/rosenfeldalon/chartbook.git
+cd chartbook
+./script/build_and_run.sh
+```
+
+The script builds the icon and app from Swift source, signs the app locally and opens it. No additional packages or developer account are required.
+
+To keep the app in Applications, quit Chartbook, run `open outputs` and drag Chartbook.app into Applications. You can also run it directly from the outputs folder. After pulling updates, quit the app and rerun the build script. If you installed a copy in Applications, replace that copy with the new build.
+
+## Write a chart
+
+1. Enter the title, artist and time signature.
+2. Type one bar per box. For two evenly spaced chords in one bar, enter `Bb F/A`.
+3. Add a section name or cue above the line. Use **⌘ Return** for four more bars. The line menu lets you duplicate or reorder lines.
+4. Use **⌘ S** to save editable JSON outside the build folders. Reopen it with **⌘ O**. Use **⇧ ⌘ E** for PDF or **⌘ P** to print.
+
+The layout fits nine lines per A4 page. Staff rests are placeholders for chord changes. Individual melody notes and precise rhythmic placement are outside the editor's scope.
+
+## Test the build
+
+```sh
+./script/build_and_run.sh test
+```
+
+This builds the app, writes an original example to `outputs/Sample.pdf` and checks JSON round-tripping, pagination and PDF title text. Generated files stay in `work/` and `outputs/`.

@@ -1,0 +1,6 @@
+/work/
+/outputs/
+*.app/
+*.json
+*.pdf
+.DS_Store

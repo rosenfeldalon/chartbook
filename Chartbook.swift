@@ -1,0 +1,231 @@
+import SwiftUI
+import PDFKit
+import UniformTypeIdentifiers
+
+struct Line: Codable, Identifiable {
+    var id = UUID()
+    var section = "", cue = ""
+    var bars = ["","","",""]
+    var start = false, end = false
+}
+struct Chart: FileDocument, Codable {
+    static var readableContentTypes: [UTType] { [.json] }
+    var title = "", artist = "", meter = "4/4"
+    var lines = [Line()]
+    init() {}
+    init(configuration: ReadConfiguration) throws {
+        self = try JSONDecoder().decode(Self.self, from: configuration.file.regularFileContents ?? Data())
+        guard !lines.isEmpty, lines.allSatisfy({$0.bars.count == 4}), Set(lines.map(\.id)).count == lines.count else { throw CocoaError(.fileReadCorruptFile) }
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: try JSONEncoder().encode(self))
+    }
+    static var demo: Self {
+        var c = Chart()
+        c.title = "After the Rain"
+        c.artist = "The Night Train"
+        c.lines = (0..<9).map { i in
+            Line(section: [0:"Intro",2:"A",6:"Chorus"][i] ?? "",
+                 cue: [0:"Piano only",2:"כניסת תופים",6:"Full band"][i] ?? "",
+                 bars: i%2 == 0 ? ["Bbmaj7","Gm7","Eb F","Bb/D"] : ["Cm7","F7","Bb","F/A"],
+                 start:i == 2,end:i == 5)
+        }
+        return c
+    }
+    func pdf() -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x:0,y:0,width:595,height:842)
+        let g = CGContext(consumer: CGDataConsumer(data:data)!, mediaBox:&box,nil)!
+        func label(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ width:CGFloat,_ bold:Bool = false,_ align:CGFloat = 0) -> CGFloat {
+            let a = NSAttributedString(string:s,attributes:[.font:NSFont(name:bold ? "TimesNewRomanPS-BoldMT":"TimesNewRomanPSMT",size:size)!, .foregroundColor:NSColor.black])
+            let w = max(1,a.size().width)
+            let scale = min(1,max(1,width)/w)
+            g.saveGState()
+            g.translateBy(x:x+(width-w*scale)*align,y:y)
+            g.scaleBy(x:scale,y:1)
+            a.draw(at:.zero)
+            g.restoreGState()
+            return w*scale
+        }
+        func rect(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat) {
+            g.fill(CGRect(x:x,y:y,width:w,height:h))
+        }
+        func clef(_ y:CGFloat) {
+            g.saveGState()
+            g.translateBy(x:31,y:y)
+            g.setLineCap(.round)
+            g.move(to:CGPoint(x:4,y:23))
+            func curve(_ a:CGFloat,_ b:CGFloat,_ c:CGFloat,_ d:CGFloat,_ e:CGFloat,_ f:CGFloat){
+                g.addCurve(to:CGPoint(x:e,y:f),control1:CGPoint(x:a,y:b),control2:CGPoint(x:c,y:d))
+            }
+            curve(4,29,11,29,10,22)
+            curve(9,15,4,1,8,-7)
+            curve(15,0,0,5,1,13)
+            curve(1,23,15,22,13,14)
+            curve(12,8,3,11,6,16)
+            g.setLineWidth(1.25)
+            g.strokePath()
+            g.fillEllipse(in:CGRect(x:2.5,y:22,width:3.5,height:3.5))
+            g.restoreGState()
+        }
+        for p in 0...((lines.count-1)/9) {
+            g.beginPDFPage(nil)
+            g.setFillColor(CGColor(gray:1,alpha:1))
+            g.fill(box)
+            g.translateBy(x:0,y:842)
+            g.scaleBy(x:1,y:-1)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext:g,flipped:true)
+            g.setFillColor(CGColor(gray:0,alpha:1))
+            _ = label(title,28,22,24,539,false,0.5)
+            _ = label(artist,28,62,12,539,false,1)
+            if p>0 { _ = label(String(p+1),28,32,12,30) }
+            for i in p*9..<min(lines.count,p*9+9) {
+                let l = lines[i], y = CGFloat(132+i%9*79)
+                for j in 0...4 { rect(28,y+CGFloat(j*5),539,0.45) }
+                clef(y)
+                if i == 0 {
+                    for (j,n) in meter.split(separator:"/").prefix(2).enumerated() {
+                        _ = label(String(n),48,y-2+CGFloat(j*10),12,10,true,0.5)
+                    }
+                } else { _ = label(String(i*4+1),14,y-15,9,17,false,1) }
+                let left:CGFloat = i == 0 ? 64:54
+                if !l.section.isEmpty {
+                    let w = label(l.section,left,y-55,14,480,true)
+                    g.setLineWidth(0.9)
+                    g.stroke(CGRect(x:left-3,y:y-55,width:w+6,height:17))
+                }
+                _ = label(l.cue,left,y-36,10,500)
+                let step = (567-left)/4
+                func repeatSign(_ x:CGFloat,_ dir:CGFloat) {
+                    rect(x,y,2,20)
+                    rect(x+4*dir,y,0.8,20)
+                    for dy in [6.5,11.5] { g.fillEllipse(in:CGRect(x:x+8*dir,y:y+dy,width:2,height:2)) }
+                }
+                if l.start { repeatSign(left-3,1) }
+                if l.end { repeatSign(565,-1) }
+                for j in 0..<4 {
+                    let x = left+CGFloat(j)*step
+                    rect(x+step-0.6,y,0.7,20.4)
+                    rect(x+step/2-4,y+5,8,3)
+                    let parts = l.bars[j].split(whereSeparator:{$0.isWhitespace})
+                    for (k,chord) in parts.enumerated() {
+                        let space = step/CGFloat(parts.count)
+                        let s = String(chord).replacingOccurrences(of:"#",with:"♯").replacingOccurrences(of:"b",with:"♭")
+                        _ = label(s,x+3+CGFloat(k)*space,y-22,13,space-5)
+                    }
+                }
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            g.endPDFPage()
+        }
+        g.closePDF()
+        return data as Data
+    }
+}
+
+struct Preview: NSViewRepresentable {
+    let data:Data
+    func makeNSView(context:Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        return view
+    }
+    func updateNSView(_ view:PDFView,context:Context) {
+        let page = view.currentPage?.pageRef?.pageNumber ?? 1
+        view.document = PDFDocument(data:data)
+        if page>1, let target = view.document?.page(at:min(page,view.document!.pageCount)-1) { view.go(to:target) }
+    }
+}
+struct Editor: View {
+    @Binding var chart:Chart
+    func export() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = (chart.title.isEmpty ? "Chart":chart.title)+".pdf"
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try chart.pdf().write(to:url,options:.atomic) }
+            catch { NSAlert(error:error).runModal() }
+        }
+    }
+    func printChart() {
+        let doc = PDFDocument(data:chart.pdf())!
+        doc.printOperation(for:NSPrintInfo.shared,scalingMode:.pageScaleToFit,autoRotate:true)?.run()
+    }
+    var body:some View {
+        HStack(spacing:0) {
+            VStack(alignment:.leading,spacing:12) {
+                TextField("Song title",text:$chart.title).font(.title2.bold())
+                HStack {
+                    TextField("Artist",text:$chart.artist)
+                    Picker("Meter",selection:$chart.meter) {
+                        ForEach(["4/4","3/4","6/8","2/4","5/4","7/8","12/8"],id:\.self) { Text($0) }
+                    }.fixedSize()
+                }
+                Text("One box per bar. Separate chords with spaces, e.g. Bb F/A.").font(.callout).foregroundStyle(.secondary)
+                Divider()
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing:12) {
+                            ForEach($chart.lines) { $line in
+                                let index = chart.lines.firstIndex(where:{$0.id == line.id}) ?? 0
+                                VStack(spacing:9) {
+                                    HStack {
+                                        Text("Bars \(index*4+1)–\(index*4+4)").bold().foregroundStyle(.teal)
+                                        Spacer()
+                                        Toggle("|:",isOn:$line.start).help("Start repeat")
+                                        Toggle(":|",isOn:$line.end).help("End repeat")
+                                        Menu {
+                                            Button("Insert below"){ chart.lines.insert(Line(),at:index+1) }
+                                            Button("Duplicate"){ var copy = line; copy.id = UUID(); chart.lines.insert(copy,at:index+1) }
+                                            Button("Move up"){chart.lines.swapAt(index,index-1)}.disabled(index==0)
+                                            Button("Move down"){chart.lines.swapAt(index,index+1)}.disabled(index+1==chart.lines.count)
+                                            Divider()
+                                            Button("Delete line",role:.destructive){chart.lines.remove(at:index)}.disabled(chart.lines.count==1)
+                                        } label:{Image(systemName:"ellipsis.circle")}.fixedSize()
+                                    }
+                                    HStack {
+                                        TextField("Section",text:$line.section).frame(width:110)
+                                        TextField("Cue or lyrics",text:$line.cue)
+                                    }
+                                    HStack {
+                                        ForEach(0..<4,id:\.self) { j in
+                                            TextField("—",text:$line.bars[j]).font(.body.bold())
+                                        }
+                                    }
+                                }.padding(12).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12)).id(line.id)
+                            }
+                        }
+                    }
+                    Button("Add four bars",systemImage:"plus") {
+                        let next = Line()
+                        chart.lines.append(next)
+                        DispatchQueue.main.async {proxy.scrollTo(next.id,anchor:.bottom)}
+                    }.keyboardShortcut(.return,modifiers:.command)
+                }
+            }.textFieldStyle(.roundedBorder).padding().frame(width:420)
+            Divider()
+            Preview(data:chart.pdf()).frame(minWidth:470,minHeight:610)
+        }.toolbar {
+            Button("Export PDF",systemImage:"arrow.down.doc",action:export).keyboardShortcut("e",modifiers:[.command,.shift])
+            Button("Print",systemImage:"printer",action:printChart).keyboardShortcut("p")
+        }
+    }
+}
+@main struct Chartbook: App {
+    init() {
+        if CommandLine.arguments.contains("--test") {
+            var c = Chart.demo
+            try! c.pdf().write(to:URL(fileURLWithPath:"outputs/Sample.pdf"))
+            c.lines.append(Line())
+            let copy = try! JSONDecoder().decode(Chart.self,from:JSONEncoder().encode(c))
+            let doc = PDFDocument(data:copy.pdf())!
+            precondition(doc.pageCount==2 && doc.string!.contains("After the Rain"))
+            exit(0)
+        }
+    }
+    var body:some Scene {
+        DocumentGroup(newDocument:Chart()) { file in Editor(chart:file.$document) }.defaultSize(width:1030,height:800)
+    }
+}
