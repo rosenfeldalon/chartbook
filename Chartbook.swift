@@ -23,18 +23,6 @@ struct Chart: FileDocument, Codable {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: try JSONEncoder().encode(self))
     }
-    static var demo: Self {
-        var c = Chart()
-        c.title = "Chartbook Study No. 1"
-        c.artist = "Original demo exercise"
-        c.lines = (0..<9).map { i in
-            Line(section: [0:"Intro",2:"A",6:"Chorus"][i] ?? "",
-                 cue: [0:"Piano only",2:"Drums in",6:"Full band"][i] ?? "",
-                 bars: i%2 == 0 ? ["Bbmaj7","Gm7","Eb F","Bb/D"] : ["Cm7","F7","Bb","F/A"],
-                 start:i == 2,end:i == 5)
-        }
-        return c
-    }
     func pdf() -> Data {
         let data = NSMutableData()
         var box = CGRect(x:0,y:0,width:595,height:842)
@@ -93,12 +81,15 @@ struct Chart: FileDocument, Codable {
                     }
                 } else { _ = label(String(i*4+1),14,y-15,9,17,false,1) }
                 let left:CGFloat = i == 0 ? 64:54
+                // Share one header line so the box stays close to its own chords.
+                var cueX = left
                 if !l.section.isEmpty {
-                    let w = label(l.section,left,y-55,14,480,true)
+                    let w = label(l.section,left,y-41,14,l.cue.isEmpty ? 480 : 240,true)
                     g.setLineWidth(0.9)
-                    g.stroke(CGRect(x:left-3,y:y-55,width:w+6,height:17))
+                    g.stroke(CGRect(x:left-3,y:y-41,width:w+6,height:17))
+                    cueX += w+12
                 }
-                _ = label(l.cue,left,y-36,10,500)
+                _ = label(l.cue,cueX,y-38,10,567-cueX)
                 let step = (567-left)/4
                 func repeatSign(_ x:CGFloat,_ dir:CGFloat) {
                     rect(x,y,2,20)
@@ -241,12 +232,15 @@ struct Editor: View {
 @main struct Chartbook: App {
     init() {
         if CommandLine.arguments.contains("--test") {
-            var c = Chart.demo
+            let sample = URL(fileURLWithPath:"examples/study-1.json")
+            var c = try! Chart(data: Data(contentsOf: sample))
+            precondition(c.lines.count == 9 && c.lines[2].section == "A" && c.lines[6].section == "Chorus")
             try! c.pdf().write(to:URL(fileURLWithPath:"outputs/Sample.pdf"))
-            c.lines.append(Line())
-            let copy = try! JSONDecoder().decode(Chart.self,from:JSONEncoder().encode(c))
+            c.lines.append(Line(section:"Bridge", cue:"Drums in"))
+            let copy = try! Chart(data: JSONEncoder().encode(c))
             let doc = PDFDocument(data:copy.pdf())!
             precondition(doc.pageCount==2 && doc.string!.contains(c.title))
+            precondition(doc.page(at:1)?.string?.contains("Bridge") == true)
             exit(0)
         }
     }

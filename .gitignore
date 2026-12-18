@@ -4,3 +4,4 @@
 *.json
 *.pdf
 .DS_Store
+!/examples/study-1.json

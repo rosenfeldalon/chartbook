@@ -1,0 +1,124 @@
+{
+  "artist": "Original demo exercise",
+  "lines": [
+    {
+      "bars": [
+        "Bbmaj7",
+        "Gm7",
+        "Eb F",
+        "Bb/D"
+      ],
+      "cue": "Piano only",
+      "end": false,
+      "id": "CF5E5642-1E28-4895-AEE2-07B6FE5D5021",
+      "section": "Intro",
+      "start": false
+    },
+    {
+      "bars": [
+        "Cm7",
+        "F7",
+        "Bb",
+        "F/A"
+      ],
+      "cue": "",
+      "end": false,
+      "id": "5B74F104-DB64-4FB5-A154-682259C16BE1",
+      "section": "",
+      "start": false
+    },
+    {
+      "bars": [
+        "Bbmaj7",
+        "Gm7",
+        "Eb F",
+        "Bb/D"
+      ],
+      "cue": "Drums in",
+      "end": false,
+      "id": "6CD523D1-89F0-4F98-B110-40957DAAF41B",
+      "section": "A",
+      "start": true
+    },
+    {
+      "bars": [
+        "Cm7",
+        "F7",
+        "Bb",
+        "F/A"
+      ],
+      "cue": "",
+      "end": false,
+      "id": "271FEE95-A830-4EB7-9A4F-130527B113A4",
+      "section": "",
+      "start": false
+    },
+    {
+      "bars": [
+        "Bbmaj7",
+        "Gm7",
+        "Eb F",
+        "Bb/D"
+      ],
+      "cue": "",
+      "end": false,
+      "id": "EBF3498C-7863-4F2A-A3D2-FAE7FF3C9371",
+      "section": "",
+      "start": false
+    },
+    {
+      "bars": [
+        "Cm7",
+        "F7",
+        "Bb",
+        "F/A"
+      ],
+      "cue": "",
+      "end": true,
+      "id": "E38A5173-EE84-420D-96FB-5B97777404AF",
+      "section": "",
+      "start": false
+    },
+    {
+      "bars": [
+        "Bbmaj7",
+        "Gm7",
+        "Eb F",
+        "Bb/D"
+      ],
+      "cue": "Full band",
+      "end": false,
+      "id": "3A1B95C3-ACC4-4051-A8BA-36CEFDA8AFA3",
+      "section": "Chorus",
+      "start": false
+    },
+    {
+      "bars": [
+        "Cm7",
+        "F7",
+        "Bb",
+        "F/A"
+      ],
+      "cue": "",
+      "end": false,
+      "id": "9B3F1D27-D13A-4FFC-8FB8-09B700F4301D",
+      "section": "",
+      "start": false
+    },
+    {
+      "bars": [
+        "Bbmaj7",
+        "Gm7",
+        "Eb F",
+        "Bb/D"
+      ],
+      "cue": "",
+      "end": false,
+      "id": "F4D9BB2E-4474-4CA0-8E44-5416C2AC405B",
+      "section": "",
+      "start": false
+    }
+  ],
+  "meter": "4/4",
+  "title": "Chartbook Study No. 1"
+}
