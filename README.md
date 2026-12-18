@@ -1,6 +1,17 @@
+<img src="docs/images/icon.png" width="96" alt="Chartbook icon">
+
 # Chartbook
 
 A native Mac editor for printable chord charts. Enter four bars per line, add section labels, repeats and rehearsal cues, then preview the score as you type. Cues can include English and Hebrew.
+
+![Chartbook editing After the Rain with a live score preview](docs/images/editor.png)
+
+<details>
+<summary>See the full A4 PDF export of After the Rain</summary>
+
+<img src="docs/images/sample.png" width="595" alt="A full page of 36 bars with boxed sections, repeat marks and bilingual rehearsal cues">
+
+</details>
 
 ## Build and install
 
@@ -48,3 +59,19 @@ Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. 
 Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. Both commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
 
 Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger three errors before printing a success message.
+
+## Feature wishlist
+
+These ideas are open for discussion. [Request a feature](https://github.com/rosenfeldalon/chartbook/issues/new) or share a rehearsal problem you’d like Chartbook to solve.
+
+- **Transpose a chart** by key or semitone, including slash bass notes and a choice of sharps or flats.
+- **Plan page turns** by keeping sections together or starting a new page at a rehearsal mark.
+- **Place chords on specific beats** so a change on beat four lands where players expect it.
+- **Add first and second endings** for repeated sections that resolve differently.
+- **Build a set list** and export the songs in performance order as one PDF.
+
+## Contributing
+
+Pull requests are welcome. Fork the repository, create a branch from `main` and keep each change focused. For a larger feature, open an issue first so we can discuss the workflow.
+
+Run `./script/build_and_run.sh test` followed by `./script/test_cli.sh`. In your pull request, describe what changed and what you tested. For editor or print layout changes, include a screenshot or sample export using original demo material. Keep personal charts and build products out of the commit.
