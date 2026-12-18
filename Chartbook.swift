@@ -224,9 +224,10 @@ struct Editor: View {
                 Text("Flats ♭").tag(Spelling.flats)
                 Text("Sharps ♯").tag(Spelling.sharps)
             }.pickerStyle(.segmented)
-            if let first = chart.lines.flatMap(\.bars).first(where: { !$0.isEmpty }),
-               let after = result.chart.lines.flatMap(\.bars).first(where: { !$0.isEmpty }) {
-                Text("\(first)  →  \(after)").font(.headline).lineLimit(2)
+            if let change = result.chart.firstChangedBar(comparedTo: chart) {
+                Text("\(change.before)  →  \(change.after)").font(.headline).lineLimit(2)
+            } else {
+                Text("No chord changes").foregroundStyle(.secondary)
             }
             if !result.skipped.isEmpty {
                 Text("Check unchanged symbols: \(result.skipped.joined(separator: ", "))")
@@ -341,6 +342,10 @@ struct Editor: View {
             precondition(check.skipped == ["Break"])
             precondition(check.chart.lines[2].start && check.chart.lines[2].cue == "Drums in")
             precondition(Spelling.flats.transpose("C7(b9)/E", by: -2) == "Bb7(b9)/D")
+            probe.lines[0].bars = ["", "%", "N.C.", "Bbmaj7/D"]
+            let preview = probe.transposed(by: 2, spelling: .flats).chart.firstChangedBar(comparedTo: probe)
+            precondition(preview?.before == "Bbmaj7/D" && preview?.after == "Cmaj7/E")
+            precondition(probe.firstChangedBar(comparedTo: probe) == nil)
             var repeats = c
             repeats.lines[0].bars[0] = "%"
             precondition(repeats.repeatLength(row:0, column:0) == nil)

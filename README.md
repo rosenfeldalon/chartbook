@@ -17,7 +17,7 @@ A native Mac editor for printable chord charts. Enter four bars per line, add se
 
 ## Build and install
 
-Tested on macOS 27.0.1 (Apple silicon). The minimum supported version and physical printing have not been verified.
+The editor uses SwiftUI’s `onKeyPress` for bar navigation, which requires macOS 14 or later at the source level. Testing covered macOS 27.0.1 on Apple silicon. Validation on macOS 14 and identification of the oldest working configuration remain open. Physical printing has not been verified.
 
 Use a Mac with a recent Swift compiler and macOS SDK. To install Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installer. Skip this step if you already have the tools.
 
@@ -119,6 +119,8 @@ Use a UTF-8 JSON object. All fields below are required, including empty strings 
 | Row | `bars` | Array of exactly four strings. Use `""` for a rest. |
 | Row | `section`, `cue` | Strings for the boxed label and rehearsal text above this row. |
 | Row | `start`, `end` | JSON booleans for repeat marks at the start and end of this row. |
+
+Reserve the whole-bar strings `"%"`, `"%2"` and `"%4"` for [repeat notation](#repeat-bars). They refer to the preceding one, two or four bars. Include the remaining empty strings in a group, keep the group on one row and retain four entries per row. Older renderers such as v0.1.0 show these tokens as literal chord text and the empty slots as rests. For those readers, expand repeats into the actual chord strings before export.
 
 Whitespace separates chord symbols within a bar. The renderer gives each symbol an equal share of the width. For example, `"Eb F"` places the changes at the start and midpoint. There are no beat offsets or durations. Keep precise timing in the source system and flag any approximation. A final partial row needs explicit rest padding, which adds printed bars.
 

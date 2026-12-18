@@ -26,6 +26,15 @@ enum Spelling: String {
 }
 
 extension Chart {
+    func firstChangedBar(comparedTo original: Chart) -> (before: String, after: String)? {
+        for (source, shifted) in zip(original.lines, lines) {
+            for (before, after) in zip(source.bars, shifted.bars) where before != after {
+                return (before, after)
+            }
+        }
+        return nil
+    }
+
     func transposed(by shift: Int, spelling: Spelling) -> (chart: Chart, skipped: [String]) {
         var copy = self
         var skipped = Set<String>()
