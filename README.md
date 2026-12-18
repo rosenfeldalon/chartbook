@@ -34,3 +34,17 @@ The layout fits nine lines per A4 page. Staff rests are placeholders for chord c
 ```
 
 This builds the app, writes an original example to `outputs/Sample.pdf` and checks JSON round-tripping, pagination and PDF title text. Generated files stay in `work/` and `outputs/`.
+
+## Command line
+
+Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. The normal app build also includes the tool. Run these commands from the repository root.
+
+```sh
+./outputs/chartbook new song.json "Night Shift" "House Band" \
+  'Bb F/A|Gm|Eb|F' 'Cm7|F7|Bb|Bb'
+./outputs/chartbook pdf song.json song.pdf
+```
+
+Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. Both commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
+
+Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger three errors before printing a success message.

@@ -1,6 +1,9 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+mkdir -p outputs work
+swiftc -D CLI -parse-as-library -module-cache-path "$PWD/work/modules" Chartbook.swift CLI.swift -o outputs/chartbook
+if [[ "${1:-}" == cli ]]; then exit 0; fi
 app=outputs/Chartbook.app
 mkdir -p "$app/Contents/MacOS"
 mkdir -p "$app/Contents/Resources"

@@ -14,7 +14,10 @@ struct Chart: FileDocument, Codable {
     var lines = [Line()]
     init() {}
     init(configuration: ReadConfiguration) throws {
-        self = try JSONDecoder().decode(Self.self, from: configuration.file.regularFileContents ?? Data())
+        try self.init(data:configuration.file.regularFileContents ?? Data())
+    }
+    init(data:Data) throws {
+        self = try JSONDecoder().decode(Self.self, from:data)
         guard !lines.isEmpty, lines.allSatisfy({$0.bars.count == 4}), Set(lines.map(\.id)).count == lines.count else { throw CocoaError(.fileReadCorruptFile) }
     }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
@@ -124,6 +127,7 @@ struct Chart: FileDocument, Codable {
     }
 }
 
+#if !CLI
 struct Preview: NSViewRepresentable {
     let data:Data
     func makeNSView(context:Context) -> PDFView {
@@ -229,3 +233,4 @@ struct Editor: View {
         DocumentGroup(newDocument:Chart()) { file in Editor(chart:file.$document) }.defaultSize(width:1030,height:800)
     }
 }
+#endif

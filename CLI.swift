@@ -1,0 +1,56 @@
+import AppKit
+
+@main
+struct ChartCommand {
+    static let usage = """
+    chartbook new OUTPUT.json TITLE ARTIST 'C|Am|F|G' [MORE_ROWS...]
+    chartbook pdf INPUT.json OUTPUT.pdf
+    Each quoted row has four bars separated by |. Existing files are preserved.
+    """
+    struct Problem: LocalizedError {
+        let errorDescription: String?
+        init(_ message: String) { errorDescription = message }
+    }
+
+    static func run(_ args: [String]) throws {
+        if args == ["--help"] || args == ["-h"] {
+            print(usage)
+            return
+        }
+        let output: URL
+        let data: Data
+        switch args.first {
+        case "new" where args.count >= 5:
+            output = URL(fileURLWithPath: args[1])
+            guard output.pathExtension.lowercased() == "json" else { throw Problem(usage) }
+            var chart = Chart()
+            chart.title = args[2]
+            chart.artist = args[3]
+            chart.lines = try args.dropFirst(4).enumerated().map { index, row in
+                let bars = row.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                guard bars.count == 4 else { throw Problem("Row \(index+1) needs four bars.") }
+                return Line(bars: bars)
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            data = try encoder.encode(chart)
+        case "pdf" where args.count == 3:
+            output = URL(fileURLWithPath: args[2])
+            guard output.pathExtension.lowercased() == "pdf" else { throw Problem(usage) }
+            let chart = try Chart(data: Data(contentsOf: URL(fileURLWithPath: args[1])))
+            _ = NSApplication.shared
+            data = chart.pdf()
+        default:
+            throw Problem(usage)
+        }
+        try data.write(to: output, options: .withoutOverwriting)
+    }
+
+    static func main() {
+        do { try run(Array(CommandLine.arguments.dropFirst())) }
+        catch {
+            FileHandle.standardError.write(Data("chartbook: \(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
+}
