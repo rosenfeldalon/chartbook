@@ -15,6 +15,8 @@ A native Mac editor for printable chord charts. Enter four bars per line, add se
 
 ## Build and install
 
+Tested on macOS 27.0.1 (Apple silicon). The minimum supported version and physical printing have not been verified.
+
 Use a Mac with a recent Swift compiler and macOS SDK. To install Apple's Command Line Tools, run `xcode-select --install` in Terminal and finish the installer. Skip this step if you already have the tools.
 
 From a directory where you keep projects, run the following commands.
@@ -28,6 +30,25 @@ cd chartbook
 The script builds the icon and app from Swift source, signs the app locally and opens it. No additional packages or developer account are required.
 
 To keep the app in Applications, quit Chartbook, run `open outputs` and drag Chartbook.app into Applications. You can also run it directly from the outputs folder. After pulling updates, quit the app and rerun the build script. If you installed a copy in Applications, replace that copy with the new build.
+
+## Try the editable study
+
+After the clone and build steps above, run these commands from the repository root in one Terminal session. Each run creates a fresh directory in your home folder for a working copy of [Chartbook Study No. 1](examples/study-1.json).
+
+```sh
+study=$(mktemp -d "$HOME/Chartbook-study.XXXXXX") &&
+  cp examples/study-1.json "$study/Study.json" &&
+  open -a "$PWD/outputs/Chartbook.app" "$study/Study.json"
+```
+
+Change the first chord or the “Drums in” cue at bar 9. Check the live preview and press **⌘ S**. In the same Terminal session, render the saved copy and open the PDF.
+
+```sh
+./outputs/chartbook pdf "$study/Study.json" "$study/Study.pdf" &&
+  open "$study/Study.pdf"
+```
+
+Choose another PDF filename for each revision. To render the untouched original, use `examples/study-1.json` as input. The CLI refuses to overwrite an existing output.
 
 ## Write a chart
 
@@ -59,6 +80,23 @@ Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. 
 Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. Both commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
 
 Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger three errors before printing a success message.
+
+## JSON format for exporters
+
+Use a UTF-8 JSON object. All fields below are required, including empty strings and false flags. See the [complete example](examples/study-1.json).
+
+| Object | Keys | Type and meaning |
+| --- | --- | --- |
+| Chart | `title`, `artist`, `meter` | Strings. Use a meter such as `"4/4"`. It labels the first staff. |
+| Chart | `lines` | Nonempty array of row objects in playing order. |
+| Row | `id` | UUID string unique within this chart. Preserve it when editing the row. |
+| Row | `bars` | Array of exactly four strings. Use `""` for a rest. |
+| Row | `section`, `cue` | Strings for the boxed label and rehearsal text above this row. |
+| Row | `start`, `end` | JSON booleans for repeat marks at the start and end of this row. |
+
+Whitespace separates chord symbols within a bar. The renderer gives each symbol an equal share of the width. For example, `"Eb F"` places the changes at the start and midpoint. There are no beat offsets or durations. Keep precise timing in the source system and flag any approximation. A final partial row needs explicit rest padding, which adds printed bars.
+
+The current format is unversioned. Defer a version field until a schema change needs it, with a migration plan for existing unversioned files. Do not rely on extra keys surviving an app save.
 
 ## Feature wishlist
 
