@@ -87,7 +87,7 @@ Use a UTF-8 JSON object. All fields below are required, including empty strings 
 
 | Object | Keys | Type and meaning |
 | --- | --- | --- |
-| Chart | `title`, `artist`, `meter` | Strings. Use a meter such as `"4/4"`. It labels the first staff. |
+| Chart | `title`, `artist`, `meter` | Strings. Use a meter such as `"4/4"`. It labels the first staff on every page. |
 | Chart | `lines` | Nonempty array of row objects in playing order. |
 | Row | `id` | UUID string unique within this chart. Preserve it when editing the row. |
 | Row | `bars` | Array of exactly four strings. Use `""` for a rest. |

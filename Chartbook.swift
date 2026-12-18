@@ -68,19 +68,22 @@ struct Chart: FileDocument, Codable {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext:g,flipped:true)
             g.setFillColor(CGColor(gray:0,alpha:1))
-            _ = label(title,28,22,24,539,false,0.5)
+            let inset: CGFloat = p == 0 ? 0 : 38
+            _ = label(title,28+inset,22,24,539-2*inset,false,0.5)
             _ = label(artist,28,62,12,539,false,1)
             if p>0 { _ = label(String(p+1),28,32,12,30) }
             for i in p*9..<min(lines.count,p*9+9) {
                 let l = lines[i], y = CGFloat(132+i%9*79)
                 for j in 0...4 { rect(28,y+CGFloat(j*5),539,0.45) }
                 clef(y)
-                if i == 0 {
+                let startsPage = i == p*9
+                if startsPage {
                     for (j,n) in meter.split(separator:"/").prefix(2).enumerated() {
                         _ = label(String(n),48,y-2+CGFloat(j*10),12,10,true,0.5)
                     }
-                } else { _ = label(String(i*4+1),14,y-15,9,17,false,1) }
-                let left:CGFloat = i == 0 ? 64:54
+                }
+                if i > 0 { _ = label(String(i*4+1),14,y-15,9,17,false,1) }
+                let left:CGFloat = startsPage ? 64:54
                 // Share one header line so the box stays close to its own chords.
                 var cueX = left
                 if !l.section.isEmpty {
@@ -237,10 +240,16 @@ struct Editor: View {
             precondition(c.lines.count == 9 && c.lines[2].section == "A" && c.lines[6].section == "Chorus")
             try! c.pdf().write(to:URL(fileURLWithPath:"outputs/Sample.pdf"))
             c.lines.append(Line(section:"Bridge", cue:"Drums in"))
+            c.meter = "6/8"
+            c.title = String(repeating: "Long title ", count: 7) + "Finale"
             let copy = try! Chart(data: JSONEncoder().encode(c))
             let doc = PDFDocument(data:copy.pdf())!
-            precondition(doc.pageCount==2 && doc.string!.contains(c.title))
-            precondition(doc.page(at:1)?.string?.contains("Bridge") == true)
+            precondition(doc.pageCount == 2 && doc.string!.contains("Finale"))
+            let page = doc.page(at:1)!
+            let words = page.string!.split(whereSeparator: { $0.isWhitespace })
+            for expected: Substring in ["Bridge", "37", "6", "8", "2"] {
+                precondition(words.contains(expected), "Missing page 2 content: \(expected)")
+            }
             exit(0)
         }
     }
