@@ -4,6 +4,7 @@ import AppKit
 struct ChartCommand {
     static let usage = """
     chartbook new OUTPUT.json TITLE ARTIST 'C|Am|F|G' [MORE_ROWS...]
+    chartbook stage-copy INPUT.json OUTPUT.json
     chartbook transpose INPUT.json OUTPUT.json SEMITONES flats|sharps
     chartbook pdf INPUT.json OUTPUT.pdf
     Each quoted row has four bars separated by |. Existing files are preserved.
@@ -32,9 +33,12 @@ struct ChartCommand {
                 guard bars.count == 4 else { throw Problem("Row \(index+1) needs four bars.") }
                 return Line(bars: bars)
             }
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            data = try encoder.encode(chart)
+            data = try chart.encoded(pretty: true)
+        case "stage-copy" where args.count == 3:
+            output = URL(fileURLWithPath: args[2])
+            guard output.pathExtension.lowercased() == "json" else { throw Problem(usage) }
+            let chart = try Chart(data: Data(contentsOf: URL(fileURLWithPath: args[1])))
+            data = try chart.stageCopy().encoded(pretty: true)
         case "transpose" where args.count == 5:
             output = URL(fileURLWithPath: args[2])
             guard output.pathExtension.lowercased() == "json",
@@ -46,7 +50,7 @@ struct ChartCommand {
                 let message = "Check unchanged symbols: \(result.skipped.joined(separator: ", "))\n"
                 FileHandle.standardError.write(Data(message.utf8))
             }
-            data = try JSONEncoder().encode(result.chart)
+            data = try result.chart.encoded()
         case "pdf" where args.count == 3:
             output = URL(fileURLWithPath: args[2])
             guard output.pathExtension.lowercased() == "pdf" else { throw Problem(usage) }

@@ -8,20 +8,20 @@ struct Line: Codable, Identifiable {
     var bars = ["","","",""]
     var start = false, end = false
 }
-struct Chart: FileDocument, Codable {
+struct Chart: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
-    var title = "", artist = "", meter = "4/4"
-    var lines = [Line()]
+    var score = Score()
+    var stage: Stage?
+    var title: String { get { score.title } set { score.title = newValue } }
+    var artist: String { get { score.artist } set { score.artist = newValue } }
+    var meter: String { get { score.meter } set { score.meter = newValue } }
+    var lines: [Line] { get { score.lines } set { score.lines = newValue } }
     init() {}
     init(configuration: ReadConfiguration) throws {
         try self.init(data:configuration.file.regularFileContents ?? Data())
     }
-    init(data:Data) throws {
-        self = try JSONDecoder().decode(Self.self, from:data)
-        guard !lines.isEmpty, lines.allSatisfy({$0.bars.count == 4}), Set(lines.map(\.id)).count == lines.count else { throw CocoaError(.fileReadCorruptFile) }
-    }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: try JSONEncoder().encode(self))
+        FileWrapper(regularFileWithContents: try encoded())
     }
     static let repeatTokens = ["%": 1, "%2": 2, "%4": 4]
 
@@ -327,6 +327,7 @@ struct Editor: View {
 @main struct Chartbook: App {
     init() {
         if CommandLine.arguments.contains("--test") {
+            try! stageTests()
             let sample = URL(fileURLWithPath:"examples/study-1.json")
             var c = try! Chart(data: Data(contentsOf: sample))
             precondition(c.lines.count == 9 && c.lines[2].section == "A" && c.lines[6].section == "Chorus")
@@ -366,7 +367,7 @@ struct Editor: View {
             c.lines.append(Line(section:"Bridge", cue:"Drums in"))
             c.meter = "6/8"
             c.title = String(repeating: "Long title ", count: 7) + "Finale"
-            let copy = try! Chart(data: JSONEncoder().encode(c))
+            let copy = try! Chart(data: c.encoded())
             let doc = PDFDocument(data:copy.pdf())!
             precondition(doc.pageCount == 2 && doc.string!.contains("Finale"))
             let page = doc.page(at:1)!
