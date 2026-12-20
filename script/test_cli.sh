@@ -32,3 +32,23 @@ test "$(plutil -extract lines.1.bars.0 raw raised.json)" = '%4'
 "$cli" pdf raised.json raised.pdf
 test "$(head -c 5 raised.pdf)" = '%PDF-'
 echo "Repeat and transpose checks passed"
+
+"$cli" stage-copy song.json stage.json
+cmp original.json song.json
+test "$(plutil -extract schemaVersion raw stage.json)" = 1
+"$cli" transpose stage.json stage-higher.json 2 flats
+test "$(plutil -extract chart.lines.0.bars.0 raw stage-higher.json)" = 'C G/B'
+"$cli" pdf stage-higher.json stage.pdf
+test "$(head -c 5 stage.pdf)" = '%PDF-'
+if "$cli" stage-copy song.json stage.json; then exit 1; fi
+cp stage.json unsupported.json
+plutil -replace schemaVersion -integer 99 unsupported.json
+plutil -convert json unsupported.json
+if "$cli" pdf unsupported.json rejected.pdf; then exit 1; fi
+cp song.json extra.json
+plutil -insert lines.0.unknown -bool true extra.json
+plutil -convert json extra.json
+if "$cli" transpose extra.json unsafe.json 1 sharps; then exit 1; fi
+test ! -e unsafe.json
+test ! -e rejected.pdf
+echo "Stage copy and compatibility checks passed"

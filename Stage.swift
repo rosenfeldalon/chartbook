@@ -36,6 +36,13 @@ struct Loop: Codable {
     var plays = 2
     var endings: [Ending] = []
 }
+struct Direction: Codable {
+    enum Kind: String, Codable { case stop, fine, daCapo, dalSegno, toCoda }
+    var after: Anchor
+    var encounter: Int
+    var kind: Kind
+    var target: Anchor?
+}
 struct Stage: Codable {
     var visibleSlotsByRow: [String:Int] = [:]
     var landmarks: [Landmark] = []
@@ -43,6 +50,7 @@ struct Stage: Codable {
     var repeats: [Loop] = []
     var chordTiming: [Timing] = []
     var pageStarts: [Anchor] = []
+    var navigation: [Direction]?
     var confirmedTrace: [Anchor]?
     var sourceBars: [SourceBar]?
     var cues: [BarCue]?
@@ -268,7 +276,7 @@ struct StageMap {
             }
             returns[back] = loop.plays
             cursor = (exit?.upperBound ?? back)+1
-            unsafeTurns.formUnion((first+1)...(back+1))
+            unsafeTurns.formUnion((first+1)..<cursor)
             guard (back-first+1) <= (100000-trace.count)/loop.plays else {
                 throw StageError("Repeat traversal exceeds the safety limit.")
             }
@@ -281,8 +289,17 @@ struct StageMap {
             }
         }
         trace += (cursor..<bars.count).map { $0+1 }
-        if let confirmed = stage.confirmedTrace, try confirmed.map({ try locate($0)+1 }) != trace {
-            throw StageError("Written repeats disagree with the confirmed traversal.")
+        guard trace.count <= 100000 else { throw StageError("Traversal exceeds the safety limit.") }
+        if let directions = stage.navigation, !directions.isEmpty {
+            guard stage.confirmedTrace != nil else { throw StageError("Confirm traversal before enabling jumps.") }
+            try follow(directions, positions: positions, interiors: interiors)
+        }
+        if let confirmed = stage.confirmedTrace {
+            let visits = trace.compactMap { labels[$0-1] }
+            guard try confirmed.map({ try locate($0)+1 }) == trace,
+                  form.isEmpty || visits == form.map(\.label) else {
+                throw StageError("Written directions or form disagree with the confirmed traversal.")
+            }
         }
         for anchor in stage.pageStarts {
             let i = try start(anchor)
@@ -290,5 +307,78 @@ struct StageMap {
                 throw StageError("Unsafe or redundant page break at bar \(i+1).")
             }
         }
+    }
+
+    // Jumps are explicit one-shot edges in the expanded repeat order. Never parse a cue as a jump.
+    private mutating func follow(_ directions: [Direction], positions: [Anchor:Int], interiors: Set<Int>) throws {
+        var edges: [Int:[Int:Int]] = [:]
+        for direction in directions {
+            guard let from = positions[direction.after], !interiors.contains(from+1),
+                  !bars[from].cue.isEmpty, direction.encounter > 0,
+                  edges[from]?[direction.encounter] == nil else {
+                throw StageError("Each direction needs a visible cue and a unique positive encounter.")
+            }
+            let destination: Int
+            switch direction.kind {
+            case .stop, .fine:
+                guard direction.target == nil else { throw StageError("A stop cannot have a destination.") }
+                destination = trace.count
+            case .daCapo, .dalSegno, .toCoda:
+                guard let target = direction.target, let to = positions[target], !interiors.contains(to),
+                      let offset = trace.firstIndex(of: to+1),
+                      (direction.kind == .daCapo ? to == 0 : direction.kind == .dalSegno ? to < from : to > from)
+                else { throw StageError("Invalid jump at bar \(from+1).") }
+                unsafeTurns.formUnion((min(from,to)+1)..<(max(from,to)+1))
+                destination = offset
+            }
+            edges[from, default: [:]][direction.encounter] = destination
+        }
+        var played: [Int] = []
+        var encounters: [Int:Int] = [:]
+        var cursor = 0, taken = 0
+        while cursor < trace.count {
+            guard played.count < 100000 else { throw StageError("Jump traversal exceeds the safety limit.") }
+            let bar = trace[cursor]-1
+            played.append(bar+1)
+            encounters[bar, default: 0] += 1
+            if let target = edges[bar]?[encounters[bar]!] {
+                cursor = target
+                taken += 1
+            } else { cursor += 1 }
+        }
+        guard taken == directions.count else { throw StageError("Unreachable direction.") }
+        trace = played
+    }
+}
+
+extension Chart {
+    enum RowEdit { case insert(Line), duplicate, move(Int), delete }
+
+    func editing(_ index: Int, _ edit: RowEdit) throws -> Chart {
+        var result = self
+        let line = lines[index]
+        switch edit {
+        case .insert(let new):
+            result.lines.insert(new, at: index+1)
+        case .duplicate:
+            var copy = line
+            copy.id = UUID()
+            result.lines.insert(copy, at: index+1)
+            if let stage {
+                result.stage!.visibleSlotsByRow[copy.id.uuidString] = visible(line)
+                for timing in stage.chordTiming where timing.at.rowID == line.id {
+                    result.stage!.chordTiming.append(Timing(at: Anchor(rowID: copy.id, slot: timing.at.slot),
+                                                            weights: timing.weights))
+                }
+            }
+        case .move(let other):
+            result.lines.swapAt(index,other)
+        case .delete:
+            result.lines.remove(at: index)
+            result.stage?.visibleSlotsByRow.removeValue(forKey: line.id.uuidString)
+        }
+        try result.validateRows()
+        if stage != nil { _ = try StageMap(result) }
+        return result
     }
 }

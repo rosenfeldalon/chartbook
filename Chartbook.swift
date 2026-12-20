@@ -36,22 +36,23 @@ struct Chart: FileDocument {
         return count
     }
 
-    func pdf() -> Data {
+    func pdf() throws -> Data {
+        try render().data
+    }
+
+    func render() throws -> (data: Data, warnings: [String]) {
+        guard stage != nil else { return (legacyPDF(), []) }
+        let layout = try StageLayout(self)
+        return (layout.pdf(), layout.warnings)
+    }
+
+    private func legacyPDF() -> Data {
         let data = NSMutableData()
         var box = CGRect(x:0,y:0,width:595,height:842)
         let g = CGContext(consumer: CGDataConsumer(data:data)!, mediaBox:&box,nil)!
-        let accidentalFont = NSFont(name: "AppleSymbols", size: 11) ?? .systemFont(ofSize: 11)
+        let ink = MusicInk(g: g)
         func label(_ s:String,_ x:CGFloat,_ y:CGFloat,_ size:CGFloat,_ width:CGFloat,_ bold:Bool = false,_ align:CGFloat = 0, chord: Bool = false) -> CGFloat {
-            let a = NSMutableAttributedString(string:s,attributes:[.font:NSFont(name:bold ? "TimesNewRomanPS-BoldMT":"TimesNewRomanPSMT",size:size)!, .foregroundColor:NSColor.black])
-            if chord {
-                // Style only note accidentals. Keep suffixes, cue text and stored values intact.
-                for match in s.matches(of: #/(?:^|\/)[A-G]([b#♭♯])/#) {
-                    let range = NSRange(match.1.startIndex..<match.1.endIndex, in: s)
-                    let flat = match.1 == "b" || match.1 == "♭"
-                    a.replaceCharacters(in: range, with: flat ? "♭" : "♯")
-                    a.addAttributes([.font: accidentalFont, .baselineOffset: 3.1], range: range)
-                }
-            }
+            let a = MusicInk.text(s, size: size, bold: bold, chord: chord)
             let w = max(1,a.size().width)
             let scale = min(1,max(1,width)/w)
             g.saveGState()
@@ -63,42 +64,6 @@ struct Chart: FileDocument {
         }
         func rect(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat) {
             g.fill(CGRect(x:x,y:y,width:w,height:h))
-        }
-        func measureRepeat(_ count: Int, center: CGFloat, y: CGFloat) {
-            let strokes = count
-            for index in 0..<strokes {
-                let x = center + CGFloat(index)*5 - CGFloat(strokes-1)*2.5
-                g.beginPath()
-                g.move(to: CGPoint(x:x-7,y:y+17.5))
-                g.addLine(to: CGPoint(x:x-3.5,y:y+17.5))
-                g.addLine(to: CGPoint(x:x+7,y:y+2.5))
-                g.addLine(to: CGPoint(x:x+3.5,y:y+2.5))
-                g.closePath()
-                g.fillPath()
-            }
-            let spread = 6 + CGFloat(strokes-1)*2.5
-            for sign: CGFloat in [-1,1] {
-                g.fillEllipse(in: CGRect(x:center+sign*spread-1.65,y:y+10+sign*3-1.65,width:3.3,height:3.3))
-            }
-            if count > 1 { _ = label(String(count),center-10,y-17,12,20,true,0.5) }
-        }
-        func clef(_ y:CGFloat) {
-            g.saveGState()
-            g.translateBy(x:31,y:y)
-            g.setLineCap(.round)
-            g.move(to:CGPoint(x:4,y:23))
-            func curve(_ a:CGFloat,_ b:CGFloat,_ c:CGFloat,_ d:CGFloat,_ e:CGFloat,_ f:CGFloat){
-                g.addCurve(to:CGPoint(x:e,y:f),control1:CGPoint(x:a,y:b),control2:CGPoint(x:c,y:d))
-            }
-            curve(4,29,11,29,10,22)
-            curve(9,15,4,1,8,-7)
-            curve(15,0,0,5,1,13)
-            curve(1,23,15,22,13,14)
-            curve(12,8,3,11,6,16)
-            g.setLineWidth(1.25)
-            g.strokePath()
-            g.fillEllipse(in:CGRect(x:2.5,y:22,width:3.5,height:3.5))
-            g.restoreGState()
         }
         for p in 0...((lines.count-1)/9) {
             g.beginPDFPage(nil)
@@ -116,7 +81,7 @@ struct Chart: FileDocument {
             for i in p*9..<min(lines.count,p*9+9) {
                 let l = lines[i], y = CGFloat(132+i%9*79)
                 for j in 0...4 { rect(28,y+CGFloat(j*5),539,0.45) }
-                clef(y)
+                ink.clef(y)
                 let startsPage = i == p*9
                 if startsPage {
                     for (j,n) in meter.split(separator:"/").prefix(2).enumerated() {
@@ -150,7 +115,7 @@ struct Chart: FileDocument {
                     let x = left+CGFloat(j)*step
                     if let count = repeatLength(row:i, column:j) {
                         repeatEnd = j + count
-                        measureRepeat(count, center:x+CGFloat(count)*step/2, y:y)
+                        ink.measureRepeat(count, center:x+CGFloat(count)*step/2, y:y)
                     }
                     if j+1 >= repeatEnd && (j < 3 || !l.end) { rect(x+step-0.6,y,0.7,20.4) }
                     if j < repeatEnd { continue }
@@ -180,6 +145,9 @@ struct Preview: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view:PDFView,context:Context) {
+        install(in: view)
+    }
+    func install(in view: PDFView) {
         let page = view.currentPage?.pageRef?.pageNumber ?? 1
         view.document = PDFDocument(data:data)
         if page>1, let target = view.document?.page(at:min(page,view.document!.pageCount)-1) { view.go(to:target) }
@@ -199,10 +167,10 @@ struct Editor: View {
               let row = chart.lines.firstIndex(where: { $0.id == bar.row }) else { return .ignored }
         let backward = key.modifiers == .shift || key.key == KeyEquivalent("\u{19}")
         let next = row + (backward ? -1 : 1)
-        guard bar.column == (backward ? 0 : 3), chart.lines.indices.contains(next) else { return .ignored }
+        guard bar.column == (backward ? 0 : chart.visible(chart.lines[row])-1), chart.lines.indices.contains(next) else { return .ignored }
         let id = chart.lines[next].id
         proxy.scrollTo(id)
-        focusedBar = BarFocus(row: id, column: backward ? 3 : 0)
+        focusedBar = BarFocus(row: id, column: backward ? chart.visible(chart.lines[next])-1 : 0)
         return .handled
     }
 
@@ -255,8 +223,33 @@ struct Editor: View {
         }
     }
     func printChart() {
-        let doc = PDFDocument(data:chart.pdf())!
-        doc.printOperation(for:NSPrintInfo.shared,scalingMode:.pageScaleToFit,autoRotate:true)?.run()
+        do {
+            let doc = PDFDocument(data: try chart.pdf())!
+            let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+            if chart.stage != nil {
+                info.paperSize = StageLayout.paper.size
+                info.scalingFactor = 1
+            }
+            doc.printOperation(for: info, scalingMode: chart.stage == nil ? .pageScaleToFit : .pageScaleNone,
+                               autoRotate: true)?.run()
+        } catch { NSAlert(error: error).runModal() }
+    }
+
+    @ViewBuilder private var preview: some View {
+        switch Result(catching: { try chart.render() }) {
+        case .success(let result):
+            VStack {
+                ForEach(result.warnings, id: \.self) { Text($0).foregroundStyle(.orange) }
+                Preview(data: result.data)
+            }
+        case .failure(let error):
+            Text(error.localizedDescription).padding()
+        }
+    }
+
+    private func edit(_ index: Int, _ action: Chart.RowEdit) {
+        do { chart = try chart.editing(index, action) }
+        catch { NSAlert(error: error).runModal() }
     }
     var body:some View {
         HStack(spacing:0) {
@@ -277,25 +270,28 @@ struct Editor: View {
                                 let index = chart.lines.firstIndex(where:{$0.id == line.id}) ?? 0
                                 VStack(spacing:9) {
                                     HStack {
-                                        Text("Bars \(index*4+1)–\(index*4+4)").bold().foregroundStyle(.teal)
+                                        let offset = chart.lines.prefix(index).reduce(0) { $0 + chart.visible($1) }
+                                        Text("Bars \(offset+1)–\(offset+chart.visible(line))").bold().foregroundStyle(.teal)
                                         Spacer()
-                                        Toggle("|:",isOn:$line.start).help("Start repeat")
-                                        Toggle(":|",isOn:$line.end).help("End repeat")
+                                        if chart.stage == nil {
+                                            Toggle("|:",isOn:$line.start).help("Start repeat")
+                                            Toggle(":|",isOn:$line.end).help("End repeat")
+                                        }
                                         Menu {
-                                            Button("Insert below"){ chart.lines.insert(Line(),at:index+1) }
-                                            Button("Duplicate"){ var copy = line; copy.id = UUID(); chart.lines.insert(copy,at:index+1) }
-                                            Button("Move up"){chart.lines.swapAt(index,index-1)}.disabled(index==0)
-                                            Button("Move down"){chart.lines.swapAt(index,index+1)}.disabled(index+1==chart.lines.count)
+                                            Button("Insert below"){ edit(index, .insert(Line())) }
+                                            Button("Duplicate"){ edit(index, .duplicate) }
+                                            Button("Move up"){edit(index, .move(index-1))}.disabled(index==0)
+                                            Button("Move down"){edit(index, .move(index+1))}.disabled(index+1==chart.lines.count)
                                             Divider()
-                                            Button("Delete line",role:.destructive){chart.lines.remove(at:index)}.disabled(chart.lines.count==1)
+                                            Button("Delete line",role:.destructive){edit(index, .delete)}.disabled(chart.lines.count==1)
                                         } label:{Image(systemName:"ellipsis.circle")}.fixedSize()
                                     }
                                     HStack {
-                                        TextField("Section",text:$line.section).frame(width:110)
+                                        if chart.stage == nil { TextField("Section",text:$line.section).frame(width:110) }
                                         TextField("Cue or lyrics",text:$line.cue)
                                     }
                                     HStack {
-                                        ForEach(0..<4,id:\.self) { j in
+                                        ForEach(0..<chart.visible(line),id:\.self) { j in
                                             TextField("—",text:$line.bars[j]).font(.body.bold())
                                                 .focused($focusedBar, equals: BarFocus(row: line.id, column: j))
                                                 .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { crossRow($0, proxy: proxy) }
@@ -308,13 +304,13 @@ struct Editor: View {
                     }
                     Button("Add four bars",systemImage:"plus") {
                         let next = Line()
-                        chart.lines.append(next)
+                        edit(chart.lines.count-1, .insert(next))
                         DispatchQueue.main.async {proxy.scrollTo(next.id,anchor:.bottom)}
                     }.keyboardShortcut(.return,modifiers:.command)
                 }
             }.textFieldStyle(.roundedBorder).padding().frame(width:420)
             Divider()
-            Preview(data:chart.pdf()).frame(minWidth:470,minHeight:610)
+            preview.frame(minWidth:470,minHeight:610)
         }.sheet(isPresented: $showingTranspose) { transposePanel }
         .toolbar {
             Button("Transpose", systemImage: "music.note.list") { showingTranspose = true }
@@ -331,6 +327,9 @@ struct Editor: View {
             let sample = URL(fileURLWithPath:"examples/study-1.json")
             var c = try! Chart(data: Data(contentsOf: sample))
             precondition(c.lines.count == 9 && c.lines[2].section == "A" && c.lines[6].section == "Chorus")
+            let reopened = try! Chart(data: c.encoded())
+            precondition(reopened.lines.map(\.id) == c.lines.map(\.id) && reopened.lines.flatMap(\.bars).count == 36)
+            precondition(PDFDocument(data: try! reopened.pdf())?.pageCount == 1)
             try! c.pdf().write(to:URL(fileURLWithPath:"outputs/Sample.pdf"))
             let original = c.lines[0].bars
             let shifted = c.transposed(by: 2, spelling: .flats)
@@ -357,7 +356,7 @@ struct Editor: View {
             precondition(repeats.repeatLength(row:1, column:2) == nil)
             repeats.lines[1].bars = ["%4", "", "", ""]
             precondition(repeats.repeatLength(row:1, column:0) == 4)
-            precondition(PDFDocument(data: repeats.pdf())?.string?.contains("%4") == false)
+            precondition(PDFDocument(data: try! repeats.pdf())?.string?.contains("%4") == false)
             repeats.lines[2].bars = ["Bbmaj7/D", "%", "%2", ""]
             let moved = repeats.transposed(by: 2, spelling: .sharps)
             precondition(moved.skipped.isEmpty)
@@ -368,7 +367,7 @@ struct Editor: View {
             c.meter = "6/8"
             c.title = String(repeating: "Long title ", count: 7) + "Finale"
             let copy = try! Chart(data: c.encoded())
-            let doc = PDFDocument(data:copy.pdf())!
+            let doc = PDFDocument(data:try! copy.pdf())!
             precondition(doc.pageCount == 2 && doc.string!.contains("Finale"))
             let page = doc.page(at:1)!
             let words = page.string!.split(whereSeparator: { $0.isWhitespace })

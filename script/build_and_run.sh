@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p outputs work
-swiftc -D CLI -parse-as-library -module-cache-path "$PWD/work/modules" Chartbook.swift Transposition.swift Stage.swift CLI.swift -o outputs/chartbook
+swiftc -D CLI -parse-as-library -module-cache-path "$PWD/work/modules" Chartbook.swift Transposition.swift Stage.swift MusicInk.swift StageLayout.swift CLI.swift -o outputs/chartbook
 if [[ "${1:-}" == cli ]]; then exit 0; fi
 app=outputs/Chartbook.app
 mkdir -p "$app/Contents/MacOS"
@@ -16,6 +16,6 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns work/Chartbook.iconset -o "$app/Contents/Resources/Chartbook.icns"
 cp Info.plist "$app/Contents/"
-swiftc -parse-as-library -module-cache-path "$PWD/work/modules" Chartbook.swift Transposition.swift Stage.swift script/StageTests.swift -o "$app/Contents/MacOS/Chartbook"
+swiftc -parse-as-library -module-cache-path "$PWD/work/modules" Chartbook.swift Transposition.swift Stage.swift MusicInk.swift StageLayout.swift script/StageTests.swift -o "$app/Contents/MacOS/Chartbook"
 codesign --force --sign - "$app"
 if [[ "${1:-}" == test ]]; then "$app/Contents/MacOS/Chartbook" --test; else open "$app"; fi

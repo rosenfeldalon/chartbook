@@ -56,7 +56,9 @@ struct ChartCommand {
             guard output.pathExtension.lowercased() == "pdf" else { throw Problem(usage) }
             let chart = try Chart(data: Data(contentsOf: URL(fileURLWithPath: args[1])))
             _ = NSApplication.shared
-            data = chart.pdf()
+            let result = try chart.render()
+            for warning in result.warnings { FileHandle.standardError.write(Data((warning+"\n").utf8)) }
+            data = result.data
         default:
             throw Problem(usage)
         }
