@@ -4,6 +4,9 @@
 
 ### Added
 
+- Create a [stage copy](docs/stage.md) with measure anchors, weighted chord changes, rehearsal boxes, a lower form list, repeat barlines and alternate endings. The app and CLI share measured A4 pagination.
+- Reject unknown chart fields on open to prevent silent data loss.
+
 - Move between bars across row boundaries with Tab and Shift-Tab.
 - Transpose into an editable copy from the Mac toolbar or CLI. Choose flats or sharps and shift slash bass notes along with chord roots.
 - Enter `%`, `%2` or `%4` for one-, two- or four-bar repeats. Valid repeat signs survive transposition. Invalid groups stay visible as text.

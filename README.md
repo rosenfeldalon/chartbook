@@ -59,7 +59,13 @@ Choose another PDF filename for each revision. To render the untouched original,
 3. Add a section name or cue above the line. Use **⌘ Return** for four more bars. The line menu lets you duplicate or reorder lines.
 4. Use **⌘ S** to save editable JSON outside the build folders. Reopen it with **⌘ O**. Use **⇧ ⌘ E** for PDF or **⌘ P** to print.
 
-The layout fits nine lines per A4 page. Staff rests are placeholders for chord changes. Individual melody notes and precise rhythmic placement are outside the editor's scope.
+The original layout fits nine lines per A4 page. Staff rests are placeholders for chord changes. Individual melody notes and precise rhythmic placement are outside the editor's scope.
+
+## Stage charts
+
+To add rehearsal boxes inside a row, a vertical form list below the score or first and second endings, make a [versioned stage copy](docs/stage.md). Use JSON to define the arrangement. Open the copy in the editor to work on chords and row cues, preview, transpose, export or print. Stage charts reflow dense systems on A4 and keep the form with the last music.
+
+<img src="docs/images/stage-proof.png" width="595" alt="Seven written bars with a repeat beginning at bar two, two alternate endings and four visits below the music">
 
 ## Transpose a copy
 
@@ -105,7 +111,7 @@ Build only the command-line tool on macOS with `./script/build_and_run.sh cli`. 
 
 Each quoted row holds four bars separated by pipes. Use spaces for multiple chords and leave a bar empty for a rest. Use `""` for an unknown artist. New charts start in 4/4. Open the JSON in Chartbook to add cues, sections and repeats or change the meter. The PDF command accepts saved app charts and uses the same renderer as the preview. All commands refuse to overwrite an existing output. Choose another filename when exporting a revision.
 
-Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally trigger four errors before printing a success message.
+Run `./outputs/chartbook --help` for syntax or `./script/test_cli.sh` after building to check creation, export and error handling. The checks intentionally exercise error paths, including existing files and unsupported formats.
 
 ## JSON format for exporters
 
@@ -124,7 +130,7 @@ Reserve the whole-bar strings `"%"`, `"%2"` and `"%4"` for [repeat notation](#re
 
 Whitespace separates chord symbols within a bar. The renderer gives each symbol an equal share of the width. For example, `"Eb F"` places the changes at the start and midpoint. There are no beat offsets or durations. Keep precise timing in the source system and flag any approximation. A final partial row needs explicit rest padding, which adds printed bars.
 
-The current format is unversioned. Defer a version field until a schema change needs it, with a migration plan for existing unversioned files. Do not rely on extra keys surviving an app save.
+The format above remains the unversioned default for new charts. The [stage format](docs/stage.md) wraps it in a separate document. Both readers reject unknown fields to prevent data loss on save.
 
 ## Feature wishlist
 
@@ -132,7 +138,7 @@ These ideas are open for discussion. [Request a feature](https://github.com/rose
 
 - **Plan page turns** by keeping sections together or starting a new page at a rehearsal mark.
 - **Place chords on specific beats** so a change on beat four lands where players expect it.
-- **Add first and second endings** for repeated sections that resolve differently.
+- **Edit endings visually** by selecting bars in the score.
 - **Build a set list** and export the songs in performance order as one PDF.
 
 ## Contributing
